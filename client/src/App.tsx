@@ -8,6 +8,10 @@ import Profile from './pages/Profile'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import NotFound from './pages/NotFound'
+import ImportPiece from './pages/ImportPiece'
+import Favorites from './pages/Favorites'
+import Settings from './pages/Settings'
+import AuthLayout from './layouts/AuthLayout'
 
 function App() {
   return (
@@ -17,10 +21,15 @@ function App() {
         <Route path="explore" element={<Explore />} />
         <Route path="piece/:id" element={<PieceDetail />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="import" element={<ImportPiece />} />
+        <Route path="favorites" element={<Favorites />} />
+        <Route path="settings" element={<Settings />} />
       </Route>
 
+      <Route element={<AuthLayout />}>
       <Route path="login" element={<Login />} />
       <Route path="signup" element={<Signup />} />
+    </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

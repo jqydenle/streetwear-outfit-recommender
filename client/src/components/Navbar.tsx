@@ -16,7 +16,7 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar-actions">
-          <Link to="/profile#favorites" aria-label="Favorites">
+          <Link to="/favorites" aria-label="Favorites">
             <Heart size={21} />
           </Link>
 
