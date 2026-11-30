@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import type { Piece } from '../types/piece'
 import './Explore.css'
 
 const categories = [
@@ -21,6 +23,53 @@ export default function Explore() {
   const [color, setColor] = useState('')
   const [style, setStyle] = useState('')
   const [showFilters, setShowFilters] = useState(true)
+
+  const [pieces, setPieces] = useState<Piece[]>([])
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadPieces() {
+      try {
+        const response = await fetch('/api/pieces', { signal: controller.signal })
+        if (!response.ok) throw new Error('Catalog request failed')
+        const catalog: Piece[] = await response.json()
+        if (!Array.isArray(catalog)) throw new Error('Invalid catalog response')
+        if (controller.signal.aborted) return
+        setPieces(catalog)
+        setStatus('ready')
+      } catch {
+        if (!controller.signal.aborted) setStatus('error')
+      }
+    }
+
+    void loadPieces()
+    return () => controller.abort()
+  }, [])
+
+  const query = search.trim().toLowerCase()
+  const brandQuery = brand.trim().toLowerCase()
+  const visiblePieces = pieces.filter((piece) => {
+    const tags = piece.tags.map((tag) => tag.toLowerCase())
+    const searchableFields = [piece.name, piece.brand, piece.category, ...tags]
+
+    return searchableFields.some((field) => field.toLowerCase().includes(query))
+      && (category === 'All' || piece.category.toLowerCase() === category.toLowerCase())
+      && piece.brand.toLowerCase().includes(brandQuery)
+      && (!minPrice || (piece.price !== null && piece.price >= Number(minPrice)))
+      && (!maxPrice || (piece.price !== null && piece.price <= Number(maxPrice)))
+      && (!color || tags.includes(color))
+      && (!style || tags.includes(style))
+  })
+
+  if (sort === 'price-asc' || sort === 'price-desc') {
+    visiblePieces.sort((a, b) => {
+      if (a.price === null) return b.price === null ? 0 : 1
+      if (b.price === null) return -1
+      return sort === 'price-asc' ? a.price - b.price : b.price - a.price
+    })
+  }
 
   function clearFilters() {
     setSearch('')
@@ -84,7 +133,11 @@ export default function Explore() {
           Filters
         </button>
 
-        <span className="result-count">0 pieces</span>
+        <span className="result-count" aria-live="polite">
+          {status === 'ready' && (
+            <>{visiblePieces.length} {visiblePieces.length === 1 ? 'piece' : 'pieces'}</>
+          )}
+        </span>
 
         <select
           aria-label="Sort pieces"
@@ -178,11 +231,34 @@ export default function Explore() {
         )}
 
         <section className="explore-results">
-          <div className="explore-empty">
-            <Search size={40} strokeWidth={1.2} />
-            <h2>Discover your next piece.</h2>
-            <p>Search results will appear here.</p>
-          </div>
+          {status === 'loading' && <p role="status">Loading pieces…</p>}
+          {status === 'error' && <p role="alert">Couldn’t load pieces. Refresh to try again.</p>}
+          {status === 'ready' && (visiblePieces.length === 0 ? (
+            <div className="explore-empty">
+              <Search size={40} strokeWidth={1.2} />
+              <h2>{pieces.length === 0 ? 'No pieces in the catalog yet.' : 'No pieces match your filters.'}</h2>
+            </div>
+          ) : (
+            <div className="explore-grid">
+              {visiblePieces.map((piece) => (
+                <Link className="explore-card" key={piece.id} to={`/piece/${piece.id}`}>
+                  <div className="explore-card-image">
+                    {piece.imageUrl && (
+                      <img
+                        src={piece.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => { event.currentTarget.hidden = true }}
+                      />
+                    )}
+                  </div>
+                  <p>{piece.brand}</p>
+                  <h2>{piece.name}</h2>
+                  {piece.price !== null && <p>{piece.currency} {piece.price.toFixed(2)}</p>}
+                </Link>
+              ))}
+            </div>
+          ))}
         </section>
       </div>
     </div>

@@ -1,7 +1,8 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { connectToDatabase } from "./config/database";
+import { createPiecesRouter, type Piece } from "./routes/pieces";
 
 dotenv.config();
 
@@ -17,7 +18,24 @@ app.get("/api/health", (_req, res) => {
 
 async function startServer() {
   try {
-    await connectToDatabase();
+    const db = await connectToDatabase();
+    app.use("/api/pieces", createPiecesRouter(db.collection<Piece>("pieces")));
+
+    const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+      if (res.headersSent) {
+        next(error);
+        return;
+      }
+
+      if (error.type === "entity.parse.failed") {
+        res.status(400).json({ error: "Invalid JSON" });
+        return;
+      }
+
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
+    };
+    app.use(handleError);
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
