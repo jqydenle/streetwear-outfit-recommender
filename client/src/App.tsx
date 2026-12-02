@@ -9,6 +9,7 @@ import Login from './pages/Login'
 import Signup from './pages/Signup'
 import NotFound from './pages/NotFound'
 import ImportPiece from './pages/ImportPiece'
+import ImportQueue from './pages/ImportQueue'
 import Favorites from './pages/Favorites'
 import Settings from './pages/Settings'
 import AuthLayout from './layouts/AuthLayout'
@@ -22,6 +23,7 @@ function App() {
         <Route path="piece/:id" element={<PieceDetail />} />
         <Route path="profile" element={<Profile />} />
         <Route path="import" element={<ImportPiece />} />
+        <Route path="admin/imports" element={<ImportQueue />} />
         <Route path="favorites" element={<Favorites />} />
         <Route path="settings" element={<Settings />} />
       </Route>

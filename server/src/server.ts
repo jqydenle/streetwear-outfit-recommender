@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { connectToDatabase } from "./config/database";
+import { createImportRoutes } from "./routes/imports";
 import { createPiecesRouter, type Piece } from "./routes/pieces";
 
 dotenv.config();
@@ -19,7 +20,9 @@ app.get("/api/health", (_req, res) => {
 async function startServer() {
   try {
     const db = await connectToDatabase();
-    app.use("/api/pieces", createPiecesRouter(db.collection<Piece>("pieces")));
+    const pieces = db.collection<Piece>("pieces");
+    app.use("/api/pieces", createPiecesRouter(pieces));
+    app.use("/api", await createImportRoutes(pieces));
 
     const handleError: ErrorRequestHandler = (error, _req, res, next) => {
       if (res.headersSent) {
@@ -41,7 +44,7 @@ async function startServer() {
       console.log(`Server running on http://localhost:${PORT}`);
     });
   } catch (error) {
-    console.error("Failed to connect to MongoDB:", error);
+    console.error("Failed to start server:", error);
     process.exit(1);
   }
 }

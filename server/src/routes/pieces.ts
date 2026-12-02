@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { ObjectId, type Collection, type WithId } from "mongodb";
+import { ObjectId, type Collection, type Filter, type WithId } from "mongodb";
 
 export interface Piece {
   name: string;
@@ -13,9 +13,16 @@ export interface Piece {
   description: string;
   tags: string[];
   source: "api" | "import";
+  importStatus?: "pending" | "approved" | "rejected";
+  importProductUrl?: string;
+  createdAt?: Date;
 }
 
-function toResponse({ _id, ...piece }: WithId<Piece>) {
+const publicPieces: Filter<Piece> = {
+  $or: [{ importStatus: { $exists: false } }, { importStatus: "approved" }],
+};
+
+function toResponse({ _id, importStatus: _status, importProductUrl: _url, ...piece }: WithId<Piece>) {
   return { ...piece, id: _id.toHexString() };
 }
 
@@ -23,7 +30,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
   const router = Router();
 
   router.get("/", async (_req, res) => {
-    const results = await pieces.find().sort({ _id: -1 }).limit(50).toArray();
+    const results = await pieces.find(publicPieces).sort({ _id: -1 }).limit(50).toArray();
     res.json(results.map(toResponse));
   });
 
@@ -34,7 +41,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
       return;
     }
 
-    const piece = await pieces.findOne({ _id: new ObjectId(id) });
+    const piece = await pieces.findOne({ ...publicPieces, _id: new ObjectId(id) });
     if (!piece) {
       res.status(404).json({ error: "Piece not found" });
       return;

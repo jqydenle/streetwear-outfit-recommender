@@ -1,28 +1,73 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link2, ArrowRight, Clipboard, ScanSearch, Bookmark } from 'lucide-react'
+import { Link2, ArrowRight } from 'lucide-react'
+import { jsonRequest, pieceRequest, readListingForm } from '../api/pieces'
+import ListingFields from '../components/ListingFields'
+import type { ProductPreview } from '../api/pieces'
 import './ImportPiece.css'
+
+function emptyPreview(url: string): ProductPreview {
+  const productUrl = new URL(url.trim())
+  if (!['https:', 'http:'].includes(productUrl.protocol) || productUrl.username || productUrl.password || productUrl.port) {
+    throw new Error('Enter a valid product URL.')
+  }
+  return {
+    productUrl: productUrl.href,
+    retailer: productUrl.hostname.replace(/^www\./, ''),
+    name: '', brand: '', imageUrl: '', currency: '', description: '', price: null,
+  }
+}
 
 export default function ImportPiece() {
   const [url, setUrl] = useState('')
+  const [preview, setPreview] = useState<ProductPreview | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  function handleImport(e: FormEvent<HTMLFormElement>) {
+  async function handleImport(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
     setMessage('')
-
+    let draft: ProductPreview
     try {
-      const parsedUrl = new URL(url.trim())
-
-      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-        throw new Error('Invalid protocol')
-      }
-
-      setMessage('Valid URL. Product extraction is not connected yet.')
+      draft = emptyPreview(url)
     } catch {
-      setError('Please enter a valid product URL.')
+      setError('Enter a valid product URL.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      draft = await pieceRequest<ProductPreview>('/imports/preview', jsonRequest('POST', { productUrl: draft.productUrl }))
+      if (!draft.name || !draft.imageUrl) setMessage('Fill in the missing product details below.')
+    } catch {
+      setMessage('Autofill is unavailable. Enter the product details below.')
+    } finally {
+      setPreview(draft)
+      setBusy(false)
+    }
+  }
+
+  async function submitForReview(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!preview) return
+    const fields = readListingForm(e.currentTarget)
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await pieceRequest('/imports', jsonRequest('POST', {
+        ...fields,
+        productUrl: preview.productUrl,
+      }))
+      setPreview(null)
+      setUrl('')
+      setMessage('Submitted for review. Approved pieces appear in Explore.')
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -33,68 +78,46 @@ export default function ImportPiece() {
         <p>Found something you love? Bring it to PIECE.</p>
       </section>
 
-      <form className="import-form" onSubmit={handleImport}>
-        <label htmlFor="product-url">Product URL</label>
-
-        <div className="import-input">
-          <Link2 size={20} />
-
-          <input
-            id="product-url"
-            type="text"
-            inputMode="url"
-            placeholder="https://..."
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value)
-              setError('')
+      {preview ? (
+        <form className="import-form import-review" onSubmit={submitForReview}>
+          <fieldset disabled={busy}>
+            <legend>Review product details</legend>
+            <p className="import-hint">{preview.retailer}</p>
+            {preview.imageUrl && <img src={preview.imageUrl} alt="Product preview" referrerPolicy="no-referrer" />}
+            <ListingFields listing={preview} />
+            <button className="import-submit" type="submit">{busy ? 'Submitting…' : 'Submit for review'}</button>
+            <button className="import-secondary" type="button" onClick={() => {
+              setPreview(null)
               setMessage('')
-            }}
-            required
-          />
-        </div>
-
-        <p className="import-hint">
-          Paste a direct link to a clothing product.
-        </p>
-
-        {error && (
-          <p className="import-error" role="alert">{error}</p>
-        )}
-
-        {message && (
-          <p className="import-message" role="status">{message}</p>
-        )}
-
-        <button
-          className="import-submit"
-          type="submit"
-          disabled={!url.trim()}
-        >
-          Import piece
-          <ArrowRight size={18} />
-        </button>
-      </form>
-
-      <section className="import-steps">
-        <div className="import-step">
-          <Clipboard size={24} strokeWidth={1.5} />
-          <h3>Paste a link</h3>
-          <p>Copy a product URL from a clothing retailer.</p>
-        </div>
-
-        <div className="import-step">
-          <ScanSearch size={24} strokeWidth={1.5} />
-          <h3>Review details</h3>
-          <p>Review the extracted product information.</p>
-        </div>
-
-        <div className="import-step">
-          <Bookmark size={24} strokeWidth={1.5} />
-          <h3>Save your piece</h3>
-          <p>Add the piece to your personal collection.</p>
-        </div>
-      </section>
+              setError('')
+            }}>Change product link</button>
+          </fieldset>
+        </form>
+      ) : (
+        <form className="import-form" onSubmit={handleImport}>
+          <label htmlFor="product-url">Product URL</label>
+          <div className="import-input">
+            <Link2 size={20} />
+            <input
+              id="product-url"
+              type="text"
+              inputMode="url"
+              placeholder="https://..."
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              disabled={busy}
+              maxLength={2048}
+              required
+            />
+          </div>
+          <p className="import-hint">Paste a direct link to a clothing product.</p>
+          <button className="import-submit" type="submit" disabled={busy || !url.trim()}>
+            {busy ? 'Loading product…' : 'Preview piece'} <ArrowRight size={18} />
+          </button>
+        </form>
+      )}
+      {error && <p className="import-error" role="alert">{error}</p>}
+      {message && <p className="import-message" role="status">{message}</p>}
     </div>
   )
 }

@@ -148,3 +148,54 @@
     grid-template-columns: 1fr;
   }
 }
+
+.import-review fieldset {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.import-review legend {
+  font-weight: 600;
+}
+
+.import-review label {
+  display: grid;
+  gap: 4px;
+}
+
+.import-review input,
+.import-review select,
+.import-review textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.import-review img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+
+.import-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.import-secondary {
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
