@@ -1,21 +1,24 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 
+import { createAccount } from '../api/auth'
+
 export default function Signup() {
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function handleSignup(e: FormEvent<HTMLFormElement>) {
+  async function handleSignup(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
-    setMessage('')
+
 
     if (password.length < 8) {
       setError('Password must contain at least 8 characters.')
@@ -27,7 +30,15 @@ export default function Signup() {
       return
     }
 
-    setMessage('Account creation is not connected yet.')
+    setBusy(true)
+    try {
+      await createAccount(name, email, password)
+      navigate('/login', { replace: true, state: { created: true } })
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Couldn’t create your account.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -49,6 +60,7 @@ export default function Signup() {
             type="text"
             placeholder="Your name"
             autoComplete="name"
+            maxLength={100}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
@@ -62,6 +74,7 @@ export default function Signup() {
             type="email"
             placeholder="you@example.com"
             autoComplete="email"
+            maxLength={254}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -77,6 +90,7 @@ export default function Signup() {
               type={showPassword ? 'text' : 'password'}
               placeholder="At least 8 characters"
               autoComplete="new-password"
+              maxLength={128}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -102,6 +116,7 @@ export default function Signup() {
             type={showPassword ? 'text' : 'password'}
             placeholder="Re-enter your password"
             autoComplete="new-password"
+            maxLength={128}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
@@ -112,12 +127,8 @@ export default function Signup() {
           <p className="auth-error" role="alert">{error}</p>
         )}
 
-        {message && (
-          <p className="auth-message" role="status">{message}</p>
-        )}
-
-        <button type="submit" className="auth-submit">
-          Create account
+        <button type="submit" className="auth-submit" disabled={busy}>
+          {busy ? 'Creating account…' : 'Create account'}
           <ArrowRight size={18} />
         </button>
       </form>

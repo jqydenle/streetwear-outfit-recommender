@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { connectToDatabase } from "./config/database";
+import { createAuthRoutes } from "./routes/auth";
 import { createImportRoutes } from "./routes/imports";
 import { createPiecesRouter, type Piece } from "./routes/pieces";
 
@@ -21,6 +22,7 @@ async function startServer() {
   try {
     const db = await connectToDatabase();
     const pieces = db.collection<Piece>("pieces");
+    app.use("/api/auth", await createAuthRoutes(db));
     app.use("/api/pieces", createPiecesRouter(pieces));
     app.use("/api", await createImportRoutes(pieces));
 

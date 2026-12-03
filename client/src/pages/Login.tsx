@@ -1,17 +1,31 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 
+import { signIn } from '../api/auth'
+
 export default function Login() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function handleLogin(e: FormEvent<HTMLFormElement>) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setMessage('Authentication is not connected yet.')
+    setBusy(true)
+    setError('')
+    try {
+      await signIn(email, password)
+      navigate('/profile', { replace: true })
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Couldn’t sign in.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -63,12 +77,11 @@ export default function Login() {
           </div>
         </div>
 
-        {message && (
-          <p className="auth-message" role="status">{message}</p>
-        )}
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {location.state?.created && !error && <p className="auth-message" role="status">Account created. Sign in to continue.</p>}
 
-        <button type="submit" className="auth-submit">
-          Sign in
+        <button type="submit" className="auth-submit" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
           <ArrowRight size={18} />
         </button>
       </form>

@@ -1,8 +1,37 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { User, Heart, Bookmark, Settings, ChevronRight } from 'lucide-react'
+import { getCurrentAccount, signOut, type Account } from '../api/auth'
 import './Profile.css'
 
 export default function Profile() {
+  const [account, setAccount] = useState<Account | null>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getCurrentAccount(controller.signal).then(({ user }) => {
+      if (!controller.signal.aborted) setAccount(user)
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Couldn’t load your profile. Refresh to try again.')
+    })
+    return () => controller.abort()
+  }, [])
+
+  async function handleSignOut() {
+    setBusy(true)
+    setError('')
+    try {
+      await signOut()
+      setAccount(null)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Couldn’t sign out.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="profile-page">
       <section className="profile-heading">
@@ -16,21 +45,28 @@ export default function Profile() {
         </div>
 
         <div className="profile-info">
-          <h2>Make it yours.</h2>
-          <p>
-            Sign in to save pieces, build collections,
-            and personalize your experience.
-          </p>
-
-          <div className="profile-auth-actions">
-            <Link to="/login" className="profile-primary">
-              Sign in
-            </Link>
-
-            <Link to="/signup" className="profile-secondary">
-              Create account
-            </Link>
-          </div>
+          {account === undefined && !error && <p role="status">Loading profile…</p>}
+          {account && (
+            <>
+              <h2>{account.name}</h2>
+              <p>{account.email}</p>
+              <div className="profile-auth-actions">
+                <button type="button" className="profile-secondary" disabled={busy} onClick={handleSignOut}>
+                  {busy ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            </>
+          )}
+          {account === null && (
+            <>
+              <h2>Make it yours.</h2>
+              <div className="profile-auth-actions">
+                <Link to="/login" className="profile-primary">Sign in</Link>
+                <Link to="/signup" className="profile-secondary">Create account</Link>
+              </div>
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
         </div>
       </section>
 
