@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import FavoriteButton from '../components/FavoriteButton'
 import type { Piece } from '../types/piece'
 import './PieceDetail.css'
 
@@ -57,6 +58,7 @@ function PieceContent({ id }: { id: string }) {
         <h1>{piece.name}</h1>
         {piece.price !== null && <p>{piece.currency} {piece.price.toFixed(2)}</p>}
         {piece.description && <p>{piece.description}</p>}
+        <FavoriteButton piece={piece} showLabel />
         {hasShopLink && (
           <a className="piece-shop" href={piece.productUrl} target="_blank" rel="noreferrer">
             Shop at {piece.retailer || 'retailer'}

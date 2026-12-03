@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import PieceCard from '../components/PieceCard'
 import { pieceCategories, pieceRequest } from '../api/pieces'
 import type { Piece } from '../types/piece'
 import './Explore.css'
@@ -236,24 +236,8 @@ export default function Explore() {
               <h2>{hasFilters ? 'No pieces match your filters.' : 'No pieces in the catalog yet.'}</h2>
             </div>
           ) : (
-            <div className="explore-grid">
-              {catalog.items.map((piece) => (
-                <Link className="explore-card" key={piece.id} to={`/piece/${piece.id}`}>
-                  <div className="explore-card-image">
-                    {piece.imageUrl && (
-                      <img
-                        src={piece.imageUrl}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => { event.currentTarget.hidden = true }}
-                      />
-                    )}
-                  </div>
-                  <p>{piece.brand}</p>
-                  <h2>{piece.name}</h2>
-                  {piece.price !== null && <p>{piece.currency} {piece.price.toFixed(2)}</p>}
-                </Link>
-              ))}
+            <div className="piece-grid">
+              {catalog.items.map((piece) => <PieceCard key={piece.id} piece={piece} />)}
             </div>
           ))}
           {catalog && catalog.total > catalog.pageSize && (

@@ -2,6 +2,8 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { MongoServerError, type Db, type ObjectId } from "mongodb";
 
+import { createFavoritesRouter } from "./favorites";
+
 interface Account {
   name: string;
   email: string;
@@ -79,7 +81,7 @@ export async function createAuthRoutes(db: Db) {
 
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (req.method === "POST") {
+    if (["POST", "PUT", "DELETE"].includes(req.method)) {
       if (!req.is("application/json")) {
         res.status(415).json({ error: "Send a JSON request." });
         return;
@@ -158,9 +160,18 @@ export async function createAuthRoutes(db: Db) {
     res.json({ user: publicAccount(account) });
   });
 
-  router.get("/me", async (req, res) => {
+  async function getSession(req: Request) {
     const id = readSessionId(req);
-    const session = id ? await sessions.findOne({ _id: id, expiresAt: { $gt: new Date() } }) : null;
+    return id ? sessions.findOne({ _id: id, expiresAt: { $gt: new Date() } }) : null;
+  }
+
+  router.use("/favorites", await createFavoritesRouter(db, async (req) => {
+    const session = await getSession(req);
+    return session?.accountId;
+  }));
+
+  router.get("/me", async (req, res) => {
+    const session = await getSession(req);
     const account = session ? await accounts.findOne({ _id: session.accountId }) : null;
     res.json({ user: account ? publicAccount(account) : null });
   });

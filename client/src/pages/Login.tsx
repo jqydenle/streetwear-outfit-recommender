@@ -36,7 +36,7 @@ export default function Login() {
 
       <h2>Welcome back.</h2>
       <p className="auth-description">
-        Sign in to your PIECE account.
+        {location.state?.signInForFavorites ? 'Sign in to save pieces to your favorites.' : 'Sign in to your PIECE account.'}
       </p>
 
       <form className="auth-form" onSubmit={handleLogin}>

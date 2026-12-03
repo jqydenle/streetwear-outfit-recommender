@@ -25,6 +25,10 @@
   color: var(--color-text-secondary);
 }
 
+.favorites-grid {
+  margin-top: var(--space-lg);
+}
+
 .favorites-empty {
   min-height: 450px;
   display: flex;

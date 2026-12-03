@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { User, Heart, Bookmark, Settings, ChevronRight } from 'lucide-react'
 import { getCurrentAccount, signOut, type Account } from '../api/auth'
+import { useFavorites } from '../context/favorites'
 import './Profile.css'
 
 export default function Profile() {
+  const { clearFavorites } = useFavorites()
   const [account, setAccount] = useState<Account | null>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -24,6 +26,7 @@ export default function Profile() {
     setError('')
     try {
       await signOut()
+      clearFavorites()
       setAccount(null)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Couldn’t sign out.')

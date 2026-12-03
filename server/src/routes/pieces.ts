@@ -22,7 +22,7 @@ export const publicPieces: Filter<Piece> = {
   $or: [{ importStatus: { $exists: false } }, { importStatus: "approved" }],
 };
 
-function toResponse({ _id, importStatus: _status, importProductUrl: _url, ...piece }: WithId<Piece>) {
+export function toPieceResponse({ _id, importStatus: _status, importProductUrl: _url, ...piece }: WithId<Piece>) {
   return { ...piece, id: _id.toHexString() };
 }
 
@@ -70,7 +70,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
 
   router.get("/", async (_req, res) => {
     const results = await pieces.find(publicPieces).sort({ _id: -1 }).limit(50).toArray();
-    res.json(results.map(toResponse));
+    res.json(results.map(toPieceResponse));
   });
 
   router.get("/search", async (req, res) => {
@@ -102,7 +102,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
       pieces.aggregate<WithId<Piece>>(pipeline).toArray(),
       pieces.countDocuments(filter),
     ]);
-    res.json({ items: rows.map(toResponse), total, page, pageSize });
+    res.json({ items: rows.map(toPieceResponse), total, page, pageSize });
   });
 
   router.get("/:id", async (req, res) => {
@@ -118,7 +118,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
       return;
     }
 
-    res.json(toResponse(piece));
+    res.json(toPieceResponse(piece));
   });
 
   return router;
