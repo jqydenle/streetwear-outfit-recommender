@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { ObjectId, MongoServerError, type Collection, type Filter } from "mongodb";
 import { previewProduct, webUrl } from "../product-preview";
-import { publicPieces, type Piece } from "./pieces";
+import { escapeRegex, publicPieces, type Piece } from "./pieces";
 
 const categories = ["Tops", "Bottoms", "Outerwear", "Footwear", "Accessories"];
 
@@ -135,6 +135,11 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
       : { importStatus: "pending" };
     if (typeof req.query.after === "string" && /^[0-9a-f]{24}$/i.test(req.query.after)) {
       filter._id = { $gt: new ObjectId(req.query.after) };
+    }
+    const search = field(req.query.search, 2048);
+    if (search) {
+      const match = new RegExp(escapeRegex(search), "i");
+      filter.$and = [{ $or: [{ name: match }, { brand: match }, { retailer: match }, { productUrl: match }] }];
     }
     const rows = await pieces.find(filter).sort({ _id: 1 }).limit(51).toArray();
     const items = rows.slice(0, 50).map(serialize);

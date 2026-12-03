@@ -9,16 +9,18 @@ export default function ImportQueue() {
   const [token, setToken] = useState('')
   const [view, setView] = useState<'pending' | 'published'>('pending')
   const [items, setItems] = useState<CatalogPiece[] | null>(null)
+  const [appliedSearch, setAppliedSearch] = useState('')
   const [next, setNext] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editError, setEditError] = useState('')
 
-  async function loadQueue(after?: string) {
+  async function loadQueue(search: string, after?: string) {
     setBusy(true)
     setError('')
     const query = new URLSearchParams({ view })
+    if (search) query.set('search', search)
     if (after) query.set('after', after)
     try {
       const result = await pieceRequest<{ items: CatalogPiece[]; next: string | null }>(
@@ -27,6 +29,7 @@ export default function ImportQueue() {
       )
       setEditingId(null)
       setItems(result.items)
+      setAppliedSearch(search)
       setNext(result.next)
     } catch (error) {
       setError((error as Error).message)
@@ -37,7 +40,8 @@ export default function ImportQueue() {
 
   function handleLoad(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    void loadQueue()
+    const search = new FormData(e.currentTarget).get('search')
+    void loadQueue(typeof search === 'string' ? search.trim() : '')
   }
 
   async function saveListing(e: FormEvent<HTMLFormElement>, id: string) {
@@ -100,10 +104,13 @@ export default function ImportQueue() {
             <option value="published">Published catalog</option>
           </select>
         </label>
-        <button className="import-submit" disabled={busy || editingId !== null}>Load listings</button>
+        <label>Search listings
+          <input name="search" type="search" maxLength={2048} placeholder="Name, brand, retailer, or product link" disabled={busy || editingId !== null} />
+        </label>
+        <button className="import-submit" disabled={busy || editingId !== null}>{busy ? 'Working…' : 'Search listings'}</button>
       </form>
       {error && <p className="import-error" role="alert">{error}</p>}
-      {items?.length === 0 && <p className="import-message">No {view === 'published' ? 'published listings' : 'pending imports'} on this page.</p>}
+      {items?.length === 0 && <p className="import-message">{appliedSearch ? `No listings match “${appliedSearch}”.` : `No ${view === 'published' ? 'published listings' : 'pending imports'} on this page.`}</p>}
       {items?.map((item) => editingId === item.id ? (
         <form className="import-form import-review" key={item.id} onSubmit={(e) => void saveListing(e, item.id)}>
           <fieldset disabled={busy}>
@@ -143,7 +150,7 @@ export default function ImportQueue() {
           </div>
         </article>
       ))}
-      {next && <button className="import-secondary" disabled={busy || editingId !== null} onClick={() => void loadQueue(next)}>Next page</button>}
+      {next && <button className="import-secondary" disabled={busy || editingId !== null} onClick={() => void loadQueue(appliedSearch, next)}>Next page</button>}
     </div>
   )
 }

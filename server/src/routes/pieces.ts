@@ -32,7 +32,7 @@ function textQuery(value: unknown) {
   return typeof value === "string" ? value.trim().slice(0, 250) : "";
 }
 
-function escapeRegex(value: string) {
+export function escapeRegex(value: string) {
   return value.replace(/[.*+?${}()|[\]\\]/g, "\\$&");
 }
 
