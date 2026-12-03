@@ -14,7 +14,9 @@ export function webUrl(value: string, base?: string) {
 }
 
 async function fetchPage(url: URL, signal: AbortSignal, redirects = 0): Promise<{ body: string; url: URL }> {
+  signal.throwIfAborted();
   const address = (await lookup(url.hostname, { family: 4 })).address;
+  signal.throwIfAborted();
   const [a, b, c] = address.split(".").map(Number);
   const reserved =
     [0, 10, 127].includes(a) || a >= 224 ||
@@ -31,6 +33,7 @@ async function fetchPage(url: URL, signal: AbortSignal, redirects = 0): Promise<
       signal,
       agent: false,
       family: 4,
+      autoSelectFamily: false,
       headers: {
         Accept: "*/*",
         "Accept-Language": "*",
@@ -52,6 +55,11 @@ async function fetchPage(url: URL, signal: AbortSignal, redirects = 0): Promise<
     throw new Error(`Retailer returned HTTP ${status}`);
   }
 
+  const contentType = response.headers["content-type"] ?? "";
+  if (!/^(text\/html|application\/(?:json|xhtml\+xml))(?:;|$)/i.test(contentType)) {
+    response.destroy();
+    throw new Error("Unsupported retailer response");
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of response) {

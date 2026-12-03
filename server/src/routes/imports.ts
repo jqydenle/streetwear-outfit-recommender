@@ -4,6 +4,8 @@ import { ObjectId, MongoServerError, type Collection, type Filter } from "mongod
 import { previewProduct, webUrl } from "../product-preview";
 import { escapeRegex, publicPieces, type Piece } from "./pieces";
 
+import { rateLimit } from "../security";
+
 const categories = ["Tops", "Bottoms", "Outerwear", "Footwear", "Accessories"];
 
 type Submission = Piece & {
@@ -60,7 +62,7 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
 
   const router = Router();
   let activePreviews = 0;
-  router.post("/imports/preview", async (req, res) => {
+  router.post("/imports/preview", rateLimit(10, 60_000), async (req, res) => {
     let url: URL;
     try {
       url = webUrl(field(req.body?.productUrl, 2049));
@@ -80,7 +82,7 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
     }
   });
 
-  router.post("/imports", async (req, res) => {
+  router.post("/imports", rateLimit(10, 60_000), async (req, res) => {
     let submission: Submission;
     try {
       submission = readSubmission(req.body ?? {});
@@ -110,7 +112,7 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
     }
   });
 
-  router.use("/admin/imports", (req, res, next) => {
+  router.use("/admin/imports", rateLimit(120, 60_000), (req, res, next) => {
     const token = process.env.PIECE_IMPORT_ADMIN_TOKEN;
     if (!token) {
       res.status(503).json({ error: "Import review is not configured." });
@@ -136,7 +138,7 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
     if (typeof req.query.after === "string" && /^[0-9a-f]{24}$/i.test(req.query.after)) {
       filter._id = { $gt: new ObjectId(req.query.after) };
     }
-    const search = field(req.query.search, 2048);
+    const search = field(req.query.search, 250);
     if (search) {
       const match = new RegExp(escapeRegex(search), "i");
       filter.$and = [{ $or: [{ name: match }, { brand: match }, { retailer: match }, { productUrl: match }] }];

@@ -79,7 +79,7 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
     const invalidPrice = [req.query.minPrice, req.query.maxPrice].some((value) =>
       value !== undefined && (typeof value !== "string" || !Number.isFinite(Number(value)) || Number(value) < 0),
     );
-    if (page < 1 || !Number.isSafeInteger(offset) || !Number.isSafeInteger(page) || invalidPrice) {
+    if (page < 1 || page > 1000 || !Number.isSafeInteger(offset) || !Number.isSafeInteger(page) || invalidPrice) {
       res.status(400).json({ error: "Enter a valid page and non-negative prices." });
       return;
     }
@@ -99,8 +99,8 @@ export function createPiecesRouter(pieces: Collection<Piece>) {
     pipeline.push({ $skip: offset }, { $limit: pageSize });
 
     const [rows, total] = await Promise.all([
-      pieces.aggregate<WithId<Piece>>(pipeline).toArray(),
-      pieces.countDocuments(filter),
+      pieces.aggregate<WithId<Piece>>(pipeline, { maxTimeMS: 5000 }).toArray(),
+      pieces.countDocuments(filter, { maxTimeMS: 5000 }),
     ]);
     res.json({ items: rows.map(toPieceResponse), total, page, pageSize });
   });
