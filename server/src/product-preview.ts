@@ -33,7 +33,6 @@ async function fetchPage(url: URL, signal: AbortSignal, redirects = 0): Promise<
       signal,
       agent: false,
       family: 4,
-      autoSelectFamily: false,
       headers: {
         Accept: "*/*",
         "Accept-Language": "*",
