@@ -7,6 +7,7 @@ import './ImportPiece.css'
 
 export default function ImportQueue() {
   const [token, setToken] = useState('')
+  const [view, setView] = useState<'pending' | 'published'>('pending')
   const [items, setItems] = useState<CatalogPiece[] | null>(null)
   const [next, setNext] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -17,9 +18,11 @@ export default function ImportQueue() {
   async function loadQueue(after?: string) {
     setBusy(true)
     setError('')
+    const query = new URLSearchParams({ view })
+    if (after) query.set('after', after)
     try {
       const result = await pieceRequest<{ items: CatalogPiece[]; next: string | null }>(
-        `/admin/imports${after ? `?after=${encodeURIComponent(after)}` : ''}`,
+        `/admin/imports?${query}`,
         { headers: { Authorization: `Bearer ${token}` } },
       )
       setEditingId(null)
@@ -39,11 +42,14 @@ export default function ImportQueue() {
 
   async function saveListing(e: FormEvent<HTMLFormElement>, id: string) {
     e.preventDefault()
-    const options = jsonRequest('PUT', readListingForm(e.currentTarget))
+    const published = view === 'published'
+    const options = published
+      ? jsonRequest('PATCH', { tags: new FormData(e.currentTarget).get('tags') })
+      : jsonRequest('PUT', readListingForm(e.currentTarget))
     setBusy(true)
     setEditError('')
     try {
-      const updated = await pieceRequest<CatalogPiece>(`/admin/imports/${id}`, {
+      const updated = await pieceRequest<CatalogPiece>(`/admin/imports/${id}${published ? '/tags' : ''}`, {
         ...options,
         headers: { ...options.headers, Authorization: `Bearer ${token}` },
       })
@@ -83,15 +89,31 @@ export default function ImportQueue() {
           setItems(null)
           setNext(null)
         }} /></label>
-        <button className="import-submit" disabled={busy || editingId !== null}>Load pending imports</button>
+        <label>View
+          <select value={view} disabled={busy || editingId !== null} onChange={(e) => {
+            setView(e.target.value === 'published' ? 'published' : 'pending')
+            setItems(null)
+            setNext(null)
+            setError('')
+          }}>
+            <option value="pending">Pending imports</option>
+            <option value="published">Published catalog</option>
+          </select>
+        </label>
+        <button className="import-submit" disabled={busy || editingId !== null}>Load listings</button>
       </form>
       {error && <p className="import-error" role="alert">{error}</p>}
-      {items?.length === 0 && <p className="import-message">No pending imports on this page.</p>}
+      {items?.length === 0 && <p className="import-message">No {view === 'published' ? 'published listings' : 'pending imports'} on this page.</p>}
       {items?.map((item) => editingId === item.id ? (
         <form className="import-form import-review" key={item.id} onSubmit={(e) => void saveListing(e, item.id)}>
           <fieldset disabled={busy}>
-            <legend>Edit listing</legend>
-            <ListingFields listing={item} />
+            <legend>{view === 'published' ? 'Edit tags' : 'Edit listing'}</legend>
+            {view === 'published' ? (
+              <label>Tags
+                <input name="tags" defaultValue={item.tags?.join(', ')} placeholder="black, streetwear" maxLength={500} />
+                <span>Separate colors and styles with commas. Use the same names shown in Explore.</span>
+              </label>
+            ) : <ListingFields listing={item} />}
             {editError && <p className="import-error" role="alert">{editError}</p>}
             <div className="import-review-actions">
               <button className="import-submit" type="submit">{busy ? 'Saving…' : 'Save changes'}</button>
@@ -106,14 +128,18 @@ export default function ImportQueue() {
           <a href={item.productUrl} target="_blank" rel="noreferrer">{item.retailer}</a>
           <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" />
           {item.description && <p>{item.description}</p>}
-          {item.tags.length > 0 && <p>{item.tags.join(', ')}</p>}
+          {Boolean(item.tags?.length) && <p>{item.tags.join(', ')}</p>}
           <div className="import-review-actions">
             <button className="import-secondary" disabled={busy || editingId !== null} onClick={() => {
               setEditError('')
               setEditingId(item.id)
-            }}>Edit listing</button>
-            <button className="import-submit" disabled={busy} onClick={() => void review(item.id, 'approved')}>Approve</button>
-            <button className="import-secondary" disabled={busy} onClick={() => void review(item.id, 'rejected')}>Reject</button>
+            }}>{view === 'published' ? 'Edit tags' : 'Edit listing'}</button>
+            {view === 'pending' && (
+              <>
+                <button className="import-submit" disabled={busy || editingId !== null} onClick={() => void review(item.id, 'approved')}>Approve</button>
+                <button className="import-secondary" disabled={busy || editingId !== null} onClick={() => void review(item.id, 'rejected')}>Reject</button>
+              </>
+            )}
           </div>
         </article>
       ))}

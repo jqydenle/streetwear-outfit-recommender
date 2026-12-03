@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { ObjectId, MongoServerError, type Collection, type Filter } from "mongodb";
 import { previewProduct, webUrl } from "../product-preview";
-import type { Piece } from "./pieces";
+import { publicPieces, type Piece } from "./pieces";
 
 const categories = ["Tops", "Bottoms", "Outerwear", "Footwear", "Accessories"];
 
@@ -15,6 +15,10 @@ type Submission = Piece & {
 
 function field(value: unknown, limit: number) {
   return typeof value === "string" ? value.trim().slice(0, limit) : "";
+}
+
+function readTags(value: unknown) {
+  return field(value, 500).split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 20);
 }
 
 function readListingFields(body: Record<string, unknown>) {
@@ -33,7 +37,7 @@ function readListingFields(body: Record<string, unknown>) {
     currency: price === null ? "" : currency,
     brand: field(body.brand, 250),
     description: field(body.description, 2000),
-    tags: field(body.tags, 500).split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 20),
+    tags: readTags(body.tags),
     imageUrl: image.href,
   };
 }
@@ -126,7 +130,9 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
   }
 
   router.get("/admin/imports", async (req, res) => {
-    const filter: Filter<Piece> = { importStatus: "pending" };
+    const filter: Filter<Piece> = req.query.view === "published"
+      ? { ...publicPieces }
+      : { importStatus: "pending" };
     if (typeof req.query.after === "string" && /^[0-9a-f]{24}$/i.test(req.query.after)) {
       filter._id = { $gt: new ObjectId(req.query.after) };
     }
@@ -155,6 +161,26 @@ export async function createImportRoutes(pieces: Collection<Piece>) {
     );
     if (!updated) {
       res.status(409).json({ error: "This submission is no longer pending." });
+      return;
+    }
+    res.json(serialize(updated));
+  });
+
+  router.patch("/admin/imports/:id/tags", async (req, res) => {
+    const { id } = req.params;
+    const tags = req.body?.tags;
+    if (!ObjectId.isValid(id) || typeof tags !== "string" || tags.length > 500) {
+      res.status(400).json({ error: "Enter a valid listing ID and up to 500 characters of comma-separated tags." });
+      return;
+    }
+
+    const updated = await pieces.findOneAndUpdate(
+      { ...publicPieces, _id: new ObjectId(id) },
+      { $set: { tags: readTags(tags) } },
+      { returnDocument: "after" },
+    );
+    if (!updated) {
+      res.status(404).json({ error: "Published listing not found." });
       return;
     }
     res.json(serialize(updated));

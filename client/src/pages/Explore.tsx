@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { pieceCategories, pieceRequest } from '../api/pieces'
 import type { Piece } from '../types/piece'
 import './Explore.css'
 
-const categories = [
-  'All',
-  'Tops',
-  'Bottoms',
-  'Outerwear',
-  'Footwear',
-  'Accessories',
-]
+const categories = ['All', ...pieceCategories]
+
+interface CatalogPage {
+  items: Piece[]
+  total: number
+  page: number
+  pageSize: number
+}
 
 export default function Explore() {
   const [search, setSearch] = useState('')
@@ -24,54 +25,52 @@ export default function Explore() {
   const [style, setStyle] = useState('')
   const [showFilters, setShowFilters] = useState(true)
 
-  const [pieces, setPieces] = useState<Piece[]>([])
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState<{ query: string; data?: CatalogPage; error?: string }>()
+
+  const query = new URLSearchParams({
+    search: search.trim(), category: category === 'All' ? '' : category,
+    brand: brand.trim(), minPrice, maxPrice, color, style, sort, page: String(page),
+  }).toString()
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadPieces() {
       try {
-        const response = await fetch('/api/pieces', { signal: controller.signal })
-        if (!response.ok) throw new Error('Catalog request failed')
-        const catalog: Piece[] = await response.json()
-        if (!Array.isArray(catalog)) throw new Error('Invalid catalog response')
+        const data = await pieceRequest<CatalogPage>(`/pieces/search?${query}`, { signal: controller.signal })
         if (controller.signal.aborted) return
-        setPieces(catalog)
-        setStatus('ready')
-      } catch {
-        if (!controller.signal.aborted) setStatus('error')
+        const lastPage = Math.max(1, Math.ceil(data.total / data.pageSize))
+        if (data.page > lastPage) {
+          setPage(lastPage)
+          return
+        }
+        setResult({ query, data })
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setResult({ query, error: error instanceof Error ? error.message : 'Couldn’t load pieces.' })
+        }
       }
     }
 
-    void loadPieces()
-    return () => controller.abort()
-  }, [])
+    const timer = window.setTimeout(() => void loadPieces(), 200)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
 
-  const query = search.trim().toLowerCase()
-  const brandQuery = brand.trim().toLowerCase()
-  const visiblePieces = pieces.filter((piece) => {
-    const tags = piece.tags.map((tag) => tag.toLowerCase())
-    const searchableFields = [piece.name, piece.brand, piece.category, ...tags]
+  const currentResult = result?.query === query ? result : undefined
+  const catalog = currentResult?.data
+  const hasFilters = Boolean(search.trim() || brand.trim() || category !== 'All' || minPrice || maxPrice || color || style)
 
-    return searchableFields.some((field) => field.toLowerCase().includes(query))
-      && (category === 'All' || piece.category.toLowerCase() === category.toLowerCase())
-      && piece.brand.toLowerCase().includes(brandQuery)
-      && (!minPrice || (piece.price !== null && piece.price >= Number(minPrice)))
-      && (!maxPrice || (piece.price !== null && piece.price <= Number(maxPrice)))
-      && (!color || tags.includes(color))
-      && (!style || tags.includes(style))
-  })
-
-  if (sort === 'price-asc' || sort === 'price-desc') {
-    visiblePieces.sort((a, b) => {
-      if (a.price === null) return b.price === null ? 0 : 1
-      if (b.price === null) return -1
-      return sort === 'price-asc' ? a.price - b.price : b.price - a.price
-    })
+  function changeFilter(setValue: (value: string) => void, value: string) {
+    setValue(value)
+    setPage(1)
   }
 
   function clearFilters() {
+    setPage(1)
     setSearch('')
     setCategory('All')
     setSort('relevance')
@@ -96,12 +95,12 @@ export default function Explore() {
             aria-label="Search pieces"
             placeholder="Search pieces, brands, styles..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => changeFilter(setSearch, e.target.value)}
           />
 
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => changeFilter(setSearch, '')}
               aria-label="Clear search"
             >
               <X size={18} />
@@ -115,7 +114,7 @@ export default function Explore() {
               key={item}
               aria-pressed={category === item}
               className={category === item ? 'active' : ''}
-              onClick={() => setCategory(item)}
+              onClick={() => changeFilter(setCategory, item)}
             >
               {item}
             </button>
@@ -134,15 +133,13 @@ export default function Explore() {
         </button>
 
         <span className="result-count" aria-live="polite">
-          {status === 'ready' && (
-            <>{visiblePieces.length} {visiblePieces.length === 1 ? 'piece' : 'pieces'}</>
-          )}
+          {catalog && <>{catalog.total} {catalog.total === 1 ? 'piece' : 'pieces'}</>}
         </span>
 
         <select
           aria-label="Sort pieces"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
+          onChange={(e) => changeFilter(setSort, e.target.value)}
         >
           <option value="relevance">Relevance</option>
           <option value="newest">Newest</option>
@@ -165,7 +162,7 @@ export default function Explore() {
                 id="brand"
                 placeholder="Search brands"
                 value={brand}
-                onChange={(e) => setBrand(e.target.value)}
+                onChange={(e) => changeFilter(setBrand, e.target.value)}
               />
             </div>
 
@@ -179,7 +176,7 @@ export default function Explore() {
                   aria-label="Minimum price"
                   placeholder="Min"
                   value={minPrice}
-                  onChange={(e) => setMinPrice(e.target.value)}
+                  onChange={(e) => changeFilter(setMinPrice, e.target.value)}
                 />
 
                 <span>–</span>
@@ -190,7 +187,7 @@ export default function Explore() {
                   aria-label="Maximum price"
                   placeholder="Max"
                   value={maxPrice}
-                  onChange={(e) => setMaxPrice(e.target.value)}
+                  onChange={(e) => changeFilter(setMaxPrice, e.target.value)}
                 />
               </div>
             </div>
@@ -200,7 +197,7 @@ export default function Explore() {
               <select
                 id="color"
                 value={color}
-                onChange={(e) => setColor(e.target.value)}
+                onChange={(e) => changeFilter(setColor, e.target.value)}
               >
                 <option value="">All colors</option>
                 <option value="black">Black</option>
@@ -217,7 +214,7 @@ export default function Explore() {
               <select
                 id="style"
                 value={style}
-                onChange={(e) => setStyle(e.target.value)}
+                onChange={(e) => changeFilter(setStyle, e.target.value)}
               >
                 <option value="">All styles</option>
                 <option value="streetwear">Streetwear</option>
@@ -231,16 +228,16 @@ export default function Explore() {
         )}
 
         <section className="explore-results">
-          {status === 'loading' && <p role="status">Loading pieces…</p>}
-          {status === 'error' && <p role="alert">Couldn’t load pieces. Refresh to try again.</p>}
-          {status === 'ready' && (visiblePieces.length === 0 ? (
+          {!currentResult && <p role="status">Loading pieces…</p>}
+          {currentResult?.error && <p role="alert">{currentResult.error}</p>}
+          {catalog && (catalog.items.length === 0 ? (
             <div className="explore-empty">
               <Search size={40} strokeWidth={1.2} />
-              <h2>{pieces.length === 0 ? 'No pieces in the catalog yet.' : 'No pieces match your filters.'}</h2>
+              <h2>{hasFilters ? 'No pieces match your filters.' : 'No pieces in the catalog yet.'}</h2>
             </div>
           ) : (
             <div className="explore-grid">
-              {visiblePieces.map((piece) => (
+              {catalog.items.map((piece) => (
                 <Link className="explore-card" key={piece.id} to={`/piece/${piece.id}`}>
                   <div className="explore-card-image">
                     {piece.imageUrl && (
@@ -259,6 +256,13 @@ export default function Explore() {
               ))}
             </div>
           ))}
+          {catalog && catalog.total > catalog.pageSize && (
+            <nav className="explore-pagination" aria-label="Catalog pages">
+              <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+              <span>Page {page} of {Math.ceil(catalog.total / catalog.pageSize)}</span>
+              <button disabled={page * catalog.pageSize >= catalog.total} onClick={() => setPage(page + 1)}>Next</button>
+            </nav>
+          )}
         </section>
       </div>
     </div>
