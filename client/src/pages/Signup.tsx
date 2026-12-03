@@ -25,6 +25,12 @@ export default function Signup() {
       return
     }
 
+    if (!/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password)
+      || !/[0-9]/.test(password) || !/[\p{P}\p{S}]/u.test(password)) {
+      setError('Include an uppercase letter, a lowercase letter, a number, and a special character.')
+      return
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -88,7 +94,8 @@ export default function Signup() {
             <input
               id="password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="At least 8 characters"
+              placeholder="Create a password"
+              aria-describedby="password-requirements"
               autoComplete="new-password"
               maxLength={128}
               value={password}
@@ -104,6 +111,13 @@ export default function Signup() {
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
+          <ul className="auth-password-requirements" id="password-requirements">
+            <li>At least 8 characters</li>
+            <li>One uppercase letter</li>
+            <li>One lowercase letter</li>
+            <li>One number</li>
+            <li>One special character (e.g. ! or #)</li>
+          </ul>
         </div>
 
         <div className="auth-field">

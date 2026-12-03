@@ -57,6 +57,13 @@ function readCredentials(body: unknown) {
   return { email: normalizedEmail, password };
 }
 
+function meetsPasswordRequirements(password: string) {
+  return /\p{Lu}/u.test(password)
+    && /\p{Ll}/u.test(password)
+    && /[0-9]/.test(password)
+    && /[\p{P}\p{S}]/u.test(password);
+}
+
 export async function createAuthRoutes(db: Db) {
   const accounts = db.collection<Account>("accounts");
   const sessions = db.collection<Session>("sessions");
@@ -108,6 +115,10 @@ export async function createAuthRoutes(db: Db) {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!credentials || !name || name.length > 100) {
       res.status(400).json({ error: "Enter a name, a valid email, and a password between 8 and 128 characters." });
+      return;
+    }
+    if (!meetsPasswordRequirements(credentials.password)) {
+      res.status(400).json({ error: "Include an uppercase letter, a lowercase letter, a number, and a special character." });
       return;
     }
     if (!await allowAttempt(req, res)) return;
